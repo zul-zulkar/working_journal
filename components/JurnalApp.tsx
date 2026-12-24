@@ -10,7 +10,7 @@ import type { RangeState } from "@/lib/analytics";
 import { clearDraft, draftHasContent, readDraft, writeDraft } from "@/lib/draft";
 import { NO_FILTERS, catMap, passes, toCsv } from "@/lib/filters";
 import type { Completeness, Filters, Sort } from "@/lib/filters";
-import { parseD, rangeLabel, toISO, todayISO, uid, validateGroupRange } from "@/lib/format";
+import { imageUrl, isNotulen, parseD, rangeLabel, toISO, todayISO, uid, validateGroupRange } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { mergeJournal, sameData } from "@/lib/merge";
 import { SECTIONS, sectionFromPath } from "@/lib/nav";
@@ -20,7 +20,7 @@ import type { CalMode, JournalView, Theme } from "@/lib/prefs";
 import { buildReport } from "@/lib/report";
 import type { ShareConfig } from "@/lib/report";
 import { shareLinkUrl } from "@/lib/share-url";
-import type { Activity, Category, Evidence, Group, JournalData, ShareLink } from "@/lib/types";
+import type { Activity, Category, Evidence, EvidenceImage, Group, JournalData, ShareLink } from "@/lib/types";
 import type { Actions, CatDraft, FormErrors, FormState, GroupDraft, JournalFilterPatch, NavDir } from "./types";
 import CalendarView, { DayPanel } from "./calendar/CalendarView";
 import ActivityDetail from "./journal/ActivityDetail";
@@ -836,13 +836,15 @@ class JurnalCore extends React.Component<Props, State> {
     // (required on save) so it can't be mis-selected or skipped by accident.
     return {
       categoryId: "", isRange: false, hasTime: false, startTime: "", endTime: "", title: "",
-      capaian: "", evidence: [], linkDraft: "", isDuplicate: false, ...prefill, startDate: d, endDate: prefill?.endDate || d,
+      capaian: "", uraian: "", jumlahCapaian: "", evidence: [], linkDraft: "", isDuplicate: false, ...prefill, startDate: d, endDate: prefill?.endDate || d,
     };
   }
   private showForm(form: FormState, editingId: string | null, draftNote: State["draftNote"] = null) {
     this.formSeq++;
     // Closes a covering detail panel in the same update, so the history trap
     // never sees a moment without an overlay.
+    // A draft written before these questions existed lacks them.
+    form = { ...form, uraian: form.uraian || "", jumlahCapaian: form.jumlahCapaian || "" };
     this.setState({ editorOpen: true, editingId, form, draftNote, formErrors: {}, uploads: 0, detailId: null, drawerOpen: false });
   }
   /** A plain "add" picks an unfinished draft back up; one that starts from a
@@ -871,6 +873,8 @@ class JurnalCore extends React.Component<Props, State> {
       endTime: a.endTime || "",
       title: a.title || "",
       capaian: a.capaian || "",
+      uraian: a.uraian || "",
+      jumlahCapaian: a.jumlahCapaian || "",
       evidence: (a.evidence || []).slice(),
       linkDraft: "",
       isDuplicate: false,
@@ -913,6 +917,8 @@ class JurnalCore extends React.Component<Props, State> {
       (f.hasTime ? f.endTime : "") !== (a.endTime || "") ||
       f.title !== (a.title || "") ||
       f.capaian !== (a.capaian || "") ||
+      f.uraian !== (a.uraian || "") ||
+      f.jumlahCapaian !== (a.jumlahCapaian || "") ||
       !!f.linkDraft.trim() ||
       f.evidence.length !== (a.evidence || []).length ||
       f.evidence.some((ev, i) => ev.id !== (a.evidence || [])[i]?.id)
@@ -974,6 +980,7 @@ class JurnalCore extends React.Component<Props, State> {
     else if (f.isRange && f.endDate < f.startDate) e.endDate = "Tanggal selesai mendahului tanggal mulai.";
     if (f.hasTime && f.endTime && !f.startTime) e.startTime = "Isi jam mulai.";
     if (!f.categoryId) e.categoryId = "Pilih rencana kinerja.";
+    if (f.jumlahCapaian.trim() && !/^\d+([.,]\d+)?$/.test(f.jumlahCapaian.trim())) e.jumlahCapaian = "Isi dengan angka, misalnya 12 atau 2,5.";
     return e;
   }
   saveForm() {
@@ -981,14 +988,14 @@ class JurnalCore extends React.Component<Props, State> {
     // Second click of a double click: the form is already gone.
     if (!f || !editorOpen) return;
     if (uploads > 0) {
-      this.flash("Tunggu sampai gambar selesai diunggah");
+      this.flash("Tunggu sampai berkas selesai diunggah");
       return;
     }
     const formErrors = this.validateForm(f);
     // A pasted link that was never "added" would otherwise be lost silently.
     const pending = f.linkDraft.trim() ? parseLink(f.linkDraft) : null;
     if (f.linkDraft.trim() && !pending) formErrors.link = "Tautan tidak dikenali. Perbaiki atau kosongkan.";
-    const first = (["title", "startDate", "endDate", "startTime", "categoryId", "link"] as const).find((k) => formErrors[k]);
+    const first = (["title", "startDate", "endDate", "startTime", "categoryId", "jumlahCapaian", "link"] as const).find((k) => formErrors[k]);
     if (first) {
       this.setState({ formErrors }, () => {
         const el = document.getElementById(`f-${first}`);
@@ -1007,6 +1014,8 @@ class JurnalCore extends React.Component<Props, State> {
       title: f.title.trim(),
       capaian: (f.capaian || "").trim(),
       evidence: pending ? [...f.evidence, pending] : f.evidence,
+      ...(f.uraian.trim() ? { uraian: f.uraian.trim() } : {}),
+      ...(f.jumlahCapaian.trim() ? { jumlahCapaian: f.jumlahCapaian.trim() } : {}),
     };
     const acts = this.state.activities.slice();
     const idx = acts.findIndex((a) => a.id === act.id);
@@ -1084,6 +1093,22 @@ class JurnalCore extends React.Component<Props, State> {
     // Upload errors explain their cause (see explainUploadError) — long enough
     // to need more than the default toast time to read.
     if (failed) this.flash(failed, { ms: 9000, tone: "error" });
+  }
+  /** Minutes of a meeting: one PDF, kept as link evidence so reports and shares show it. */
+  async addNotulen(file: File) {
+    if (file.type !== "application/pdf") return this.flash("Notulen harus berupa berkas PDF", { tone: "error" });
+    if (file.size > 4 * 1024 * 1024) return this.flash("Notulen maksimal 4 MB. Perkecil dulu, atau tempel tautannya di Bukti dukung.", { ms: 7000, tone: "error" });
+    const seq = this.formSeq;
+    const here = () => this.mounted && seq === this.formSeq && !!this.state.form;
+    this.setState((s) => ({ uploads: s.uploads + 1 }));
+    try {
+      const [up] = await this.uploadOne(file, file.name);
+      const doc: Evidence = { id: up.id, type: "link", name: `Notulen: ${file.name}`, url: imageUrl(up as EvidenceImage), notulen: true };
+      if (here()) this.setForm((ff) => ({ evidence: [...ff.evidence.filter((e) => !isNotulen(e)), doc] }));
+    } catch (err) {
+      this.flash(err instanceof TypeError ? "Tidak dapat menghubungi server. Periksa koneksi internet." : (err as Error).message || "Gagal mengunggah notulen", { ms: 9000, tone: "error" });
+    }
+    if (here()) this.setState((s) => ({ uploads: Math.max(0, s.uploads - 1) }));
   }
   pasteImages(e: ClipboardEvent) {
     const files = Array.from(e.clipboardData?.items || [])
@@ -1578,6 +1603,7 @@ class JurnalCore extends React.Component<Props, State> {
               onDuplicate={() => s.form && this.duplicate(s.form)}
               onAddLink={() => this.addLink()}
               onAddImages={(files) => this.addImages(files)}
+              onAddNotulen={(file) => this.addNotulen(file)}
               onOpenImage={this.actions.openImages}
               onManage={() => {
                 if (this.requestCloseEditor(true)) this.navigate("plans");

@@ -13,6 +13,8 @@ export type ActivityItem = {
   id: string;
   title: string;
   capaian: string;
+  uraian: string;
+  jumlahCapaian: string;
   catName: string;
   catColor: string;
   dateLabel: string;
@@ -50,6 +52,8 @@ export function enrichActivity(
     id: a.id,
     title: a.title,
     capaian: a.capaian,
+    uraian: a.uraian || "",
+    jumlahCapaian: a.jumlahCapaian || "",
     catName: c ? c.name : "Tanpa Kategori",
     catColor: c ? c.color : "#8e8e93",
     dateLabel: rangeLabel(a.startDate, a.endDate),

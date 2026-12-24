@@ -462,6 +462,12 @@ export default function ReportView({
                           </div>
                           <div style={{ fontSize: 15, fontWeight: 640, letterSpacing: "-.01em" }}>{it.title}</div>
                           <div style={{ fontSize: 14, color: "var(--text-2)", lineHeight: 1.5, marginTop: 3 }}>{it.capaian}</div>
+                          {it.uraian && (
+                            <div style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.5, marginTop: 4, whiteSpace: "pre-wrap" }}>{it.uraian}</div>
+                          )}
+                          {it.jumlahCapaian && (
+                            <div style={{ fontSize: 12.5, color: "var(--text-3)", marginTop: 4 }}>Jumlah capaian: {it.jumlahCapaian}</div>
+                          )}
                           {it.evCount > 0 && (
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 9, alignItems: "center" }}>
                               {it.images.map((url, i) => (

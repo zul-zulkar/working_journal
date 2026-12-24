@@ -48,7 +48,7 @@ app/
   api/
     auth/login · logout     POST → set / hapus cookie sesi
     data/route.ts           GET (baca semua + rev; ?since=rev) · PUT (simpan, cek baseRev → 409)
-    upload/route.ts         POST multipart → simpan gambar (Blob / Drive fallback)
+    upload/route.ts         POST multipart → simpan gambar / notulen PDF (Blob / Drive fallback)
     image/[id]/route.ts     GET → proxy stream gambar Drive legacy (publik)
     export/route.ts         GET → unduh seluruh data sebagai Excel (.xlsx)
     template/route.ts       GET → unduh template Excel kosong (+ contoh & petunjuk)
@@ -86,19 +86,24 @@ lib/
   nav.ts · prefs.ts · draft.ts   Rute bagian; preferensi dan draf per perangkat (localStorage)
   enrich.ts / format.ts     View-model & util tanggal (aman di server + client)
 scripts/dev-mock/           Google Sheets & Drive tiruan untuk `npm run dev:mock`
-tests/                      Uji unit (analitik, filter, kalender)
+tests/                      Uji unit (analitik, filter, kalender, bot Kinerja Pegawai)
 ```
 
 ### Skema data (Google Sheets)
 
-Satu spreadsheet, empat tab (tab yang belum ada dibuat otomatis):
+Satu spreadsheet, lima tab (tab yang belum ada dibuat otomatis):
 
 - **Categories** (Rencana Kinerja) — `id | name | color | groupId`
 - **Groups** (Periode) — `id | name | startDate | endDate`
 - **Activities** — `id | categoryId | startDate | endDate | startTime | endTime | title | capaian | evidence`
   - `evidence` disimpan sebagai JSON di satu sel. Gambar baru menyimpan `url`
     (CDN Vercel Blob); gambar lama menyimpan `fileId` Drive dan tetap dirender
-    lewat `/api/image/[fileId]`. Link menyimpan `url`.
+    lewat `/api/image/[fileId]`. Link menyimpan `url`; link notulen rapat
+    bertanda `notulen: true`.
+- **Details** — `id | uraian | jumlahCapaian`
+  - Isian opsional, satu baris per kegiatan yang mengisinya, dipasangkan lewat
+    `id` kegiatan (bukan kolom tambahan di Activities) supaya versi aplikasi lama
+    yang masih terbuka tidak bisa menukar isinya.
 - **Shares** (tautan Bagikan) — `id | token | title | from | to | createdAt | revokedAt`
   - Bukan bagian dokumen jurnal (simpan biasa tidak menyentuh tab ini). Baris
     tidak dihapus; mencabut tautan mengisi `revokedAt`, dan `/share/[token]`
@@ -254,12 +259,14 @@ Dari halaman **Pengaturan** (ekspor juga ada di Jurnal dan Laporan):
 Gambar bukti dukung dikelola langsung di aplikasi (tempel/upload), bukan lewat
 Excel; kolom gambar pada file ekspor hanya untuk round-trip dan diisi otomatis.
 
-## Input otomatis ke KipApp
+## Input otomatis ke KipApp dan Kinerja Pegawai
 
 Folder [`kipapp-extension/`](kipapp-extension/README.md) berisi ekstensi Chrome
 yang mengirim kegiatan Jurnal ke KipApp (Pelaksanaan Kinerja) per periode SKP,
-memakai sesi KipApp yang sudah login di Chrome dan data dari `/api/data`. Cara
-pasang ada di README folder tersebut.
+memakai sesi KipApp yang sudah login di Chrome dan data dari `/api/data`.
+Ekstensi yang sama mengisi aplikasi **Kinerja Pegawai** (Google Apps Script) per
+rentang tanggal, beserta foto bukti dukungnya. Cara pasang ada di README folder
+tersebut.
 
 ## Catatan
 

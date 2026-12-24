@@ -1,4 +1,7 @@
-# Jurnal → KipApp (ekstensi Chrome)
+# Jurnal → KipApp & Kinerja Pegawai (ekstensi Chrome)
+
+Satu ekstensi, dua tujuan. Bagian ini sampai **Berkas** membahas KipApp; bot untuk
+aplikasi Kinerja Pegawai ada di [bagian tersendiri](#kinerja-pegawai-google-apps-script).
 
 Bot untuk menginput otomatis kegiatan dari **Jurnal Kinerja** ke
 **KipApp → Pelaksanaan Kinerja → Pelaksanaan** (`kipapp.bps.go.id/#/pelaksanaan-aksi`).
@@ -78,13 +81,42 @@ dukung lain.
 - Bot hanya **menambah** kegiatan. Mengirim kegiatan untuk dinilai, mengedit, atau
   menghapus tetap dilakukan manual di KipApp.
 
+## Kinerja Pegawai (Google Apps Script)
+
+Mengisikan kegiatan Jurnal ke aplikasi **Kinerja Pegawai** BPS Kabupaten Buleleng
+(`script.google.com/macros/…/exec`), beserta foto dan notulennya.
+
+1. Muat ulang ekstensi (↻ di `chrome://extensions`). Karena izinnya bertambah,
+   Chrome bisa meminta ekstensi diaktifkan lagi.
+2. Buka aplikasinya, masuk, lalu klik **Jurnal → Kinerja Pegawai** di bawah layar.
+3. Atur tanggal (bawaan 1 Oktober – 18 November 2026) dan cek pasangan Rencana Kinerja.
+4. Tinjau daftarnya, klik **Kirim**, lalu **Ya, kirim**.
+
+| Jurnal | Kinerja Pegawai |
+|---|---|
+| `startDate`–`endDate` | satu baris per hari; Sabtu/Minggu di tengah rentang dilewati (bisa dimatikan), kecuali rentangnya memang mulai/berakhir di hari itu |
+| `startTime` / `endTime` | kelipatan 15 menit (mulai dibulatkan ke bawah, selesai ke atas); jam selesai yang tidak setelah jam mulai dikosongkan |
+| Rencana Kinerja | dipasangkan dari kemiripan nama; tanpa padanan memakai nama dari Jurnal |
+| `title`, `capaian`, `uraian`, `jumlahCapaian` | isian yang sama; tautan bukti ditambahkan di akhir Uraian |
+| gambar | maksimal 5 foto, dikecilkan oleh aplikasinya sendiri; hari kedua dst. memakai foto yang sudah terunggah |
+| notulen PDF | Notulen rapat |
+
+- Hari yang sudah berisi kegiatan bernama sama dilewati, dan daftarnya dibaca ulang
+  sesaat sebelum kirim. Jadi pengiriman yang terputus aman dilanjutkan.
+- Bot hanya menambah; tidak ada operasi ubah atau hapus. Token sesi aplikasi tidak
+  dibaca (`kinerja/bridge.js` memanggil fungsi `api()` milik halaman).
+- Notulen terkirim sebagai PDF bila berkasnya tersimpan di Jurnal. Notulen berupa
+  link lain (misalnya Google Drive) ditulis sebagai tautan di Uraian.
+
 ## Berkas
 
 ```
-manifest.json   MV3: content script di kipapp.bps.go.id, izin host Jurnal opsional
+manifest.json   MV3: content script di kipapp.bps.go.id dan *.googleusercontent.com
 bridge.js       MAIN world: tangkap X-Auth & pegawaiid, jalankan panggilan API yang diizinkan
 core.js         logika murni: pemasangan RK, validasi, payload (bisa diuji dengan Node)
 panel.js        UI panel (Shadow DOM) + alur kirim
+ui.js           pembuat elemen & gaya panel, dipakai kedua bot
+kinerja/        bot Kinerja Pegawai: bridge.js · core.js · panel.js (susunan yang sama)
 background.js   ambil /api/data & buat link /api/share dari Jurnal (pakai cookie login Jurnal)
 options.html/js pengaturan URL Jurnal + izin host
 icons/          ikon ekstensi

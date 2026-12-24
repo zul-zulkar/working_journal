@@ -6,7 +6,7 @@ import type { FormState } from "@/components/types";
 const KEY = "jkk:draft:v1";
 
 export function draftHasContent(f: FormState): boolean {
-  return !!(f.title.trim() || f.capaian.trim() || f.evidence.length || f.linkDraft.trim());
+  return !!(f.title.trim() || f.capaian.trim() || f.uraian?.trim() || f.jumlahCapaian?.trim() || f.evidence.length || f.linkDraft.trim());
 }
 
 export function readDraft(): FormState | null {

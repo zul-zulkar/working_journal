@@ -94,6 +94,28 @@ async function recordShare(origin, token) {
   return "recorded";
 }
 
+// ── Berkas bukti (foto / notulen PDF) untuk bot Kinerja Pegawai ──────────────
+// Hanya dari penyimpanan gambar Jurnal (Vercel Blob) atau dari Jurnal sendiri.
+async function jurnalFile(url) {
+  const origin = await jurnalOrigin();
+  let u;
+  try {
+    u = new URL(url, origin || undefined);
+  } catch (_) {
+    return fail("url", "Alamat bukti tidak valid.");
+  }
+  const blob = u.protocol === "https:" && u.hostname.endsWith(".public.blob.vercel-storage.com");
+  if (!blob && u.origin !== origin) return fail("url", "Sumber bukti tidak dikenal: " + u.hostname);
+  const r = await fetch(u.href, { credentials: blob ? "omit" : "include" });
+  if (!r.ok) return fail("http", "HTTP " + r.status);
+  const mime = (r.headers.get("content-type") || "").split(";")[0];
+  if (!/^image\//.test(mime) && mime !== "application/pdf") return fail("type", "Bukan gambar atau PDF (" + mime + ").");
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { ok: true, b64: btoa(bin), mime };
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     switch (msg && msg.type) {
@@ -133,6 +155,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         }
         return { ok: true, url: r.origin + "/share/" + token };
       }
+      case "jurnal:file":
+        return jurnalFile(String(msg.url || ""));
       case "openOptions":
         await chrome.runtime.openOptionsPage();
         return { ok: true };
@@ -148,9 +172,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true;
 });
 
-// Klik ikon ekstensi: di KipApp → buka/tutup panel; di tempat lain → buka KipApp.
+// Klik ikon ekstensi: di KipApp / Kinerja Pegawai → buka/tutup panel; di tempat
+// lain → buka KipApp.
 chrome.action.onClicked.addListener(async (tab) => {
-  if (tab.url && tab.url.startsWith("https://kipapp.bps.go.id/")) {
+  if (tab.url && /^https:\/\/(kipapp\.bps\.go\.id|script\.google\.com\/macros)\//.test(tab.url)) {
     try {
       await chrome.tabs.sendMessage(tab.id, { type: "toggle" });
       return;

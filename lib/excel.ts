@@ -7,7 +7,8 @@ import { uid } from "./format";
 // One workbook, three data sheets (plus a "Petunjuk" sheet in the template):
 //   "Kegiatan"        : ID | Tanggal Mulai | Tanggal Selesai | Jam Mulai |
 //                       Jam Selesai | Rencana Kinerja | Kegiatan | Capaian |
-//                       Bukti Link | (Data gambar — jangan diubah)
+//                       Bukti Link | (Data gambar — jangan diubah) | Uraian |
+//                       Jumlah Capaian
 //   "Rencana Kinerja" : Nama | Warna | Grup / Periode
 //   "Grup Periode"    : Nama | Tanggal Mulai | Tanggal Selesai
 //
@@ -37,6 +38,9 @@ const ACT_COLUMNS = [
   { header: "Capaian", key: "capaian", width: 55 },
   { header: "Bukti Link", key: "links", width: 40 },
   { header: "(Data gambar — jangan diubah)", key: "imagesJson", width: 30 },
+  // New columns go last: import reads by position, and older files stop above.
+  { header: "Uraian", key: "uraian", width: 45 },
+  { header: "Jumlah Capaian", key: "jumlahCapaian", width: 15 },
 ];
 
 const CAT_COLUMNS = [
@@ -185,6 +189,8 @@ function fillActivitySheet(
       capaian: a.capaian,
       links: evidenceLinks(a.evidence || []),
       imagesJson: evidenceImagesJson(a.evidence || []),
+      uraian: a.uraian || "",
+      jumlahCapaian: a.jumlahCapaian || "",
     });
     row.alignment = { vertical: "top", wrapText: true };
   });
@@ -251,6 +257,7 @@ export async function buildTemplateWorkbook(
     "8. Kolom ID: KOSONGKAN untuk kegiatan baru. Baris hasil ekspor punya ID — biarkan agar impor memperbarui data yang sama (bukan menduplikat).",
     "9. Bukti Link: satu URL per baris (tekan Alt+Enter di dalam sel untuk baris baru).",
     "10. Kolom \"(Data gambar — jangan diubah)\": diisi otomatis saat ekspor. Jangan diedit manual.",
+    "11. Uraian dan Jumlah Capaian (angka) boleh dikosongkan.",
     "",
     "CATATAN IMPOR: impor bersifat menggabungkan — baris dengan ID cocok memperbarui data lama, baris tanpa ID ditambahkan. Impor tidak pernah menghapus kegiatan yang tidak ada di file.",
     "Di aplikasi, rencana kinerja hanya bisa dipilih untuk kegiatan yang tanggalnya berada dalam rentang periode grupnya.",
@@ -413,6 +420,9 @@ export function parseWorkbookMerge(
     throw new Error(`Sheet "${ACT_SHEET}" tidak ditemukan di file.`);
   }
 
+  // Files exported before these columns existed must not blank the answers.
+  const hasDetails = cellToString(actSheet.getRow(1).getCell(11).value) === "Uraian";
+
   let imported = 0;
   actSheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
@@ -429,6 +439,10 @@ export function parseWorkbookMerge(
     const capaian = cellToString(row.getCell(8).value);
     const linksRaw = cellToString(row.getCell(9).value);
     const imagesRaw = cellToString(row.getCell(10).value);
+
+    const prev = current.activities.find((a) => a.id === id);
+    const uraian = hasDetails ? cellToString(row.getCell(11).value) : prev?.uraian;
+    const jumlahCapaian = hasDetails ? cellToString(row.getCell(12).value) : prev?.jumlahCapaian;
 
     const evidence: Evidence[] = [];
     if (imagesRaw) {
@@ -455,7 +469,11 @@ export function parseWorkbookMerge(
       .split(/\r?\n/)
       .map((u) => u.trim())
       .filter(Boolean)
-      .forEach((url) => evidence.push({ id: uid(), type: "link", name: url, url }));
+      .forEach((url) => {
+        // The sheet carries only the address; keep the known name and notulen mark.
+        const known = prev?.evidence.find((e) => e.type === "link" && e.url === url);
+        evidence.push(known || { id: uid(), type: "link", name: url, url });
+      });
 
     const activity: Activity = {
       id,
@@ -467,6 +485,8 @@ export function parseWorkbookMerge(
       title: title.trim(),
       capaian: capaian.trim(),
       evidence,
+      ...(uraian ? { uraian } : {}),
+      ...(jumlahCapaian ? { jumlahCapaian } : {}),
     };
 
     const idx = actById.get(id);

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Copy, ImagePlus, Link2, LoaderCircle, Trash2, X } from "lucide-react";
+import { Copy, FileText, ImagePlus, Link2, LoaderCircle, Trash2, X } from "lucide-react";
 import { durationLabel, minutesPerDay } from "@/lib/analytics";
-import { categoriesInRange, daysSpan, imageUrl } from "@/lib/format";
+import { categoriesInRange, daysSpan, imageUrl, isNotulen } from "@/lib/format";
 import type { Category, EvidenceImage, Group } from "@/lib/types";
 import CategorySelect from "../CategorySelect";
 import { Collapse, ModalFrame } from "../Motion";
@@ -17,7 +17,7 @@ export default function ActivityEditor(p: {
   errors: FormErrors;
   editing: boolean;
   draftNote: "resumed" | "available" | null;
-  /** Images still uploading. */
+  /** Files still uploading. */
   uploads: number;
   categories: Category[];
   groups: Group[];
@@ -30,6 +30,7 @@ export default function ActivityEditor(p: {
   onDuplicate: () => void;
   onAddLink: () => void;
   onAddImages: (files: File[]) => void;
+  onAddNotulen: (file: File) => void;
   onOpenImage: (images: string[], index: number, title: string) => void;
   onManage: () => void;
   onResumeDraft: () => void;
@@ -43,6 +44,9 @@ export default function ActivityEditor(p: {
   const days = f.isRange && f.endDate > f.startDate ? daysSpan(f) : 1;
   const badTime = f.hasTime && !!f.startTime && !!f.endTime && !min;
   const images = f.evidence.filter((e): e is EvidenceImage => e.type === "image");
+  const notulen = f.evidence.find(isNotulen);
+  const evidence = f.evidence.filter((e) => !isNotulen(e));
+  const removeEvidence = (id: string) => onChange({ evidence: f.evidence.filter((x) => x.id !== id) });
   const invalid = (k: keyof FormErrors) => (errors[k] ? { "aria-invalid": true, "aria-describedby": `f-${k}-msg` } : {});
   const title = p.editing ? "Ubah kegiatan" : f.isDuplicate ? "Duplikat kegiatan" : "Kegiatan baru";
 
@@ -162,6 +166,14 @@ export default function ActivityEditor(p: {
             <textarea id="f-capaian" value={f.capaian} onChange={(e) => onChange({ capaian: e.target.value })} rows={4} placeholder="Hasil atau capaian pekerjaan" className={cx(fieldCls, "px-3 py-2 leading-relaxed")} />
           </Field>
 
+          <Field id="f-uraian" label="Uraian" optional>
+            <textarea id="f-uraian" value={f.uraian} onChange={(e) => onChange({ uraian: e.target.value })} rows={3} placeholder="Rincian pelaksanaan, kendala, atau poin penting" className={cx(fieldCls, "px-3 py-2 leading-relaxed")} />
+          </Field>
+
+          <Field id="f-jumlahCapaian" label="Jumlah capaian" optional error={errors.jumlahCapaian} hint="Angka hasil kegiatan ini, misalnya jumlah dokumen atau responden.">
+            <input id="f-jumlahCapaian" type="text" inputMode="decimal" value={f.jumlahCapaian} onChange={(e) => onChange({ jumlahCapaian: e.target.value })} placeholder="misalnya 12" autoComplete="off" className={inputCls} {...invalid("jumlahCapaian")} />
+          </Field>
+
           <Field id="f-link" label="Bukti dukung" optional error={errors.link}>
             <div className="flex gap-2">
               <input
@@ -208,9 +220,9 @@ export default function ActivityEditor(p: {
                 }}
               />
             </label>
-            {(f.evidence.length > 0 || p.uploads > 0) && (
+            {(evidence.length > 0 || p.uploads > 0) && (
               <ul className="m-0 mt-2 list-none space-y-1.5 p-0">
-                {f.evidence.map((ev) => (
+                {evidence.map((ev) => (
                   <li key={ev.id} className="jkk-in flex items-center gap-3 rounded-control border border-sep py-1.5 pl-1.5 pr-1">
                     {ev.type === "image" ? (
                       <button type="button" aria-label={`Lihat ${ev.name || "gambar"}`} onClick={() => p.onOpenImage(images.map(imageUrl), images.indexOf(ev), f.title || "Bukti dukung")} className="h-10 w-10 shrink-0 cursor-zoom-in">
@@ -220,16 +232,42 @@ export default function ActivityEditor(p: {
                       <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-fill text-text-3"><Link2 className="h-4 w-4" /></span>
                     )}
                     <span className="min-w-0 flex-1 truncate text-sm text-text-2" title={ev.type === "link" ? ev.url : ev.name}>{ev.type === "link" ? ev.name || ev.url : ev.name || "Gambar"}</span>
-                    <IconButton size="sm" label={`Hapus ${ev.name || "bukti"}`} onClick={() => onChange({ evidence: f.evidence.filter((x) => x.id !== ev.id) })}><X className="h-4 w-4" /></IconButton>
+                    <IconButton size="sm" label={`Hapus ${ev.name || "bukti"}`} onClick={() => removeEvidence(ev.id)}><X className="h-4 w-4" /></IconButton>
                   </li>
                 ))}
                 {p.uploads > 0 && (
                   <li role="status" className="jkk-in flex items-center gap-3 rounded-control border border-sep px-3 py-3 text-sm text-text-2">
                     <LoaderCircle aria-hidden className="jkk-spinner h-4 w-4 animate-spin text-accent-text" />
-                    Mengunggah {p.uploads} gambar
+                    Mengunggah {p.uploads} berkas
                   </li>
                 )}
               </ul>
+            )}
+          </Field>
+
+          <Field id="f-notulen" label="Notulen" optional hint={notulen ? undefined : "Satu berkas PDF, maksimal 4 MB."}>
+            {notulen ? (
+              <div className="jkk-in flex items-center gap-3 rounded-control border border-sep py-1.5 pl-1.5 pr-1">
+                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-fill text-text-3"><FileText className="h-4 w-4" /></span>
+                <a href={notulen.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-sm text-accent-text" title={notulen.name}>{notulen.name}</a>
+                <IconButton size="sm" label="Hapus notulen" onClick={() => removeEvidence(notulen.id)}><X className="h-4 w-4" /></IconButton>
+              </div>
+            ) : (
+              <label className="flex cursor-pointer items-center justify-center gap-2.5 rounded-control border border-dashed border-sep-2 px-3 py-3.5 text-sm text-text-2 transition-colors focus-within:border-accent-text hover:bg-fill">
+                <FileText aria-hidden className="h-[18px] w-[18px] text-text-3" />
+                <span>Pilih berkas PDF</span>
+                <input
+                  id="f-notulen"
+                  type="file"
+                  accept="application/pdf"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) p.onAddNotulen(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
             )}
           </Field>
         </ModalBody>

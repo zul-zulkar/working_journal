@@ -18,6 +18,8 @@ export type EvidenceLink = {
   type: "link";
   name: string;
   url: string;
+  /** Set on a minutes-of-meeting document (PDF) attached through "Notulen". */
+  notulen?: boolean;
 };
 
 export type Evidence = EvidenceImage | EvidenceLink;
@@ -62,6 +64,10 @@ export type Activity = {
   title: string;
   capaian: string;
   evidence: Evidence[];
+  /** Optional free-text detail; left out (not "") when empty. */
+  uraian?: string;
+  /** Optional quantity achieved, a number kept as typed; left out when empty. */
+  jumlahCapaian?: string;
 };
 
 export type JournalData = {

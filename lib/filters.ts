@@ -47,6 +47,7 @@ export function passes(a: Activity, f: Filters, cats: Map<string, Category>): bo
   return (
     (a.title || "").toLowerCase().includes(f.q) ||
     (a.capaian || "").toLowerCase().includes(f.q) ||
+    (a.uraian || "").toLowerCase().includes(f.q) ||
     (c?.name || "").toLowerCase().includes(f.q)
   );
 }
@@ -129,7 +130,7 @@ export function pageWindow(page: number, pages: number): number[] {
   return out;
 }
 
-const CSV_HEAD = ["Tanggal mulai", "Tanggal selesai", "Jam mulai", "Jam selesai", "Rencana Kinerja", "Kegiatan", "Capaian", "Jumlah bukti"];
+const CSV_HEAD = ["Tanggal mulai", "Tanggal selesai", "Jam mulai", "Jam selesai", "Rencana Kinerja", "Kegiatan", "Capaian", "Jumlah bukti", "Uraian", "Jumlah capaian"];
 
 /** CSV (Excel-friendly) of exactly the rows given — i.e. what the filters show. */
 export function toCsv(acts: Activity[], cats: Map<string, Category>): string {
@@ -148,6 +149,8 @@ export function toCsv(acts: Activity[], cats: Map<string, Category>): string {
     a.title,
     a.capaian,
     (a.evidence || []).length,
+    a.uraian || "",
+    a.jumlahCapaian || "",
   ]);
   return "\uFEFF" + [CSV_HEAD, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }

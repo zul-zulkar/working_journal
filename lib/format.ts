@@ -1,4 +1,4 @@
-import type { Activity, Category, Group } from "./types";
+import type { Activity, Category, Evidence, EvidenceLink, Group } from "./types";
 
 // Framework-agnostic helpers ported from the prototype. Safe on server + client.
 
@@ -192,6 +192,9 @@ export function readableOn(hex: string): string {
     return "#fff";
   }
 }
+
+/** A minutes document attached through the "Notulen" question. */
+export const isNotulen = (e: Evidence): e is EvidenceLink & { notulen: true } => e.type === "link" && !!e.notulen;
 
 /** Evidence image url: direct CDN url (Blob) or the legacy Drive proxy. */
 export function imageUrl(img: { url?: string; fileId?: string }): string {

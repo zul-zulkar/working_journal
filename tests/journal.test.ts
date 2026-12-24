@@ -200,3 +200,20 @@ test("kalender hari: yang tumpang tindih berdampingan, jam terbalik tetap tergam
   ], "2026-07-01");
   assert.deepEqual(b.map((x) => [x.start, x.end, x.lane, x.lanes]), [[480, 600, 0, 2], [540, 660, 1, 2], [780, 810, 0, 1]]);
 });
+
+test("uraian dan jumlah capaian ikut dicari, diekspor, dan bertahan saat digabung", () => {
+  const a = act({ id: "u1", title: "Rapat", uraian: "Kendala sambungan server", jumlahCapaian: "12" });
+  const b = act({ id: "u2", title: "Rapat" });
+  const cm = catMap(cats);
+  assert.deepEqual(applyFilters([a, b], { ...NO_FILTERS, q: "sambungan" }, cm).map((x) => x.id), ["u1"]);
+  const [head, row, plain] = toCsv([a, b], cm).trim().split("\r\n");
+  assert.ok(head.endsWith("Jumlah bukti,Uraian,Jumlah capaian"));
+  assert.ok(row.endsWith("Kendala sambungan server,12"));
+  assert.ok(plain.endsWith(",0,,"));
+  // Perangkat lain mengubah judul u2; di sini uraian u1 yang diubah.
+  const base = { activities: [a, b], categories: cats, groups: [] };
+  const local = { ...base, activities: [{ ...a, uraian: "Sudah pulih" }, b] };
+  const remote = { ...base, activities: [a, { ...b, title: "Rapat rutin" }] };
+  const m = mergeJournal(base, local, remote).activities;
+  assert.deepEqual(m.map((x) => [x.title, x.uraian]), [["Rapat", "Sudah pulih"], ["Rapat rutin", undefined]]);
+});

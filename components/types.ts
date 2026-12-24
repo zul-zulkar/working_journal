@@ -15,12 +15,14 @@ export type FormState = {
   endTime: string;
   title: string;
   capaian: string;
+  uraian: string;
+  jumlahCapaian: string;
   evidence: Evidence[];
   linkDraft: string;
   /** This form is a copy of an existing activity (its date starts out blank). */
   isDuplicate: boolean;
 };
-export type FormErrors = Partial<Record<"title" | "startDate" | "endDate" | "startTime" | "categoryId" | "link", string>>;
+export type FormErrors = Partial<Record<"title" | "startDate" | "endDate" | "startTime" | "categoryId" | "jumlahCapaian" | "link", string>>;
 
 export type CatDraft = { id: string | null; name: string; color: string; groupId: string };
 export type GroupDraft = { id: string | null; name: string; startDate: string; endDate: string };

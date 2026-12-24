@@ -32,9 +32,16 @@ export default function ActivityDetail({ activity: a, categories, actions, readO
           {row("Tanggal", <span className="inline-block first-letter:uppercase">{a.endDate && a.endDate !== a.startDate ? rangeLabel(a.startDate, a.endDate) : fmtLong(a.startDate)}</span>)}
           {row("Jam", when || <span className="text-text-3">Tidak diisi</span>)}
           {row("Rencana kinerja", <CatTag category={catById(categories, a.categoryId)} className="!text-text [&_.truncate]:whitespace-normal" />)}
+          {a.jumlahCapaian && row("Jumlah capaian", a.jumlahCapaian)}
         </dl>
         <h4 className="m-0 mb-1.5 mt-5 text-sm font-medium text-text">Capaian</h4>
         <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-text-2 [overflow-wrap:anywhere]">{a.capaian || <span className="text-text-3">Belum diisi.</span>}</p>
+        {a.uraian && (
+          <>
+            <h4 className="m-0 mb-1.5 mt-5 text-sm font-medium text-text">Uraian</h4>
+            <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-text-2 [overflow-wrap:anywhere]">{a.uraian}</p>
+          </>
+        )}
         <h4 className="m-0 mb-2 mt-5 text-sm font-medium text-text">Bukti dukung</h4>
         {!images.length && !links.length && <p className="m-0 text-sm text-text-3">Belum ada bukti dukung.</p>}
         {images.length > 0 && (

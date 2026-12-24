@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 // client-side (max 1280 px JPEG) and uploaded one request per file.
 const MAX_BYTES = 4 * 1024 * 1024;
 
-// Accepts multipart/form-data with one or more `file` fields; stores each in
+// Accepts multipart/form-data with one or more `file` fields (images, or a PDF
+// for the "Notulen" question — sent as is, so the size cap applies to it); stores each in
 // Vercel Blob (or legacy Drive fallback) and returns [{ url?, fileId?, name }].
 // The client keeps url/fileId in the evidence JSON and renders via imageUrl().
 export async function POST(req: NextRequest) {
@@ -27,9 +28,9 @@ export async function POST(req: NextRequest) {
           { status: 413 },
         );
       }
-      if (!/^image\//.test(file.type)) {
+      if (!/^(image\/|application\/pdf$)/.test(file.type)) {
         return NextResponse.json(
-          { error: `Berkas "${file.name}" bukan gambar.` },
+          { error: `Berkas "${file.name}" bukan gambar atau PDF.` },
           { status: 415 },
         );
       }

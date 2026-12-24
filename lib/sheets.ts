@@ -6,11 +6,16 @@ import { seedData } from "./seed";
 import type { Activity, Category, Evidence, Group, JournalData, ShareLink } from "./types";
 
 // ── Google Sheets data access ────────────────────────────────────────────────
-// Four tabs in one spreadsheet:
+// Five tabs in one spreadsheet:
 //   Categories : id | name | color | groupId
 //   Groups     : id | name | startDate | endDate
 //   Activities : id | categoryId | startDate | endDate | startTime | endTime |
 //                title | capaian | evidence(JSON)
+//   Details    : id | uraian | jumlahCapaian
+//                (optional answers, one row per activity that has any; joined by
+//                id rather than added as Activities columns, so a tab still open
+//                on an older version — which rewrites columns A–I and may reorder
+//                rows — can never attach them to the wrong activity)
 //   Shares     : id | token | title | from | to | createdAt | revokedAt
 //                (share links handed out — see "Share links" at the bottom;
 //                not part of the journal document below)
@@ -26,6 +31,7 @@ import type { Activity, Category, Evidence, Group, JournalData, ShareLink } from
 const CAT_TAB = "Categories";
 const GRP_TAB = "Groups";
 const ACT_TAB = "Activities";
+const DET_TAB = "Details";
 const SHARE_TAB = "Shares";
 const CAT_HEADER = ["id", "name", "color", "groupId"];
 const GRP_HEADER = ["id", "name", "startDate", "endDate"];
@@ -40,6 +46,7 @@ const ACT_HEADER = [
   "capaian",
   "evidence",
 ];
+const DET_HEADER = ["id", "uraian", "jumlahCapaian"];
 const SHARE_HEADER = ["id", "token", "title", "from", "to", "createdAt", "revokedAt"];
 
 function spreadsheetId(): string {
@@ -57,7 +64,7 @@ async function ensureStructure(): Promise<boolean> {
       .filter(Boolean) as string[],
   );
 
-  const toCreate = [CAT_TAB, GRP_TAB, ACT_TAB, SHARE_TAB].filter((t) => !existing.has(t));
+  const toCreate = [CAT_TAB, GRP_TAB, ACT_TAB, DET_TAB, SHARE_TAB].filter((t) => !existing.has(t));
   if (toCreate.length) {
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId: id,
@@ -76,6 +83,7 @@ async function ensureStructure(): Promise<boolean> {
         { range: `${CAT_TAB}!A1:D1`, values: [CAT_HEADER] },
         { range: `${GRP_TAB}!A1:D1`, values: [GRP_HEADER] },
         { range: `${ACT_TAB}!A1:I1`, values: [ACT_HEADER] },
+        { range: `${DET_TAB}!A1:C1`, values: [DET_HEADER] },
         { range: `${SHARE_TAB}!A1:G1`, values: [SHARE_HEADER] },
       ],
     },
@@ -116,6 +124,11 @@ function parseEvidence(cell: string | undefined): Evidence[] {
   }
 }
 
+/** Only filled answers become keys, so "" and "absent" never compare as an edit. */
+function detailsOf(r: unknown[] | undefined): Pick<Activity, "uraian" | "jumlahCapaian"> {
+  return { ...(r?.[1] ? { uraian: String(r[1]) } : {}), ...(r?.[2] ? { jumlahCapaian: String(r[2]) } : {}) };
+}
+
 async function readRaw(): Promise<JournalData> {
   const sheets = sheetsClient();
   const id = spreadsheetId();
@@ -123,14 +136,14 @@ async function readRaw(): Promise<JournalData> {
   try {
     res = await sheets.spreadsheets.values.batchGet({
       spreadsheetId: id,
-      ranges: [`${CAT_TAB}!A2:D`, `${GRP_TAB}!A2:D`, `${ACT_TAB}!A2:I`],
+      ranges: [`${CAT_TAB}!A2:D`, `${GRP_TAB}!A2:D`, `${ACT_TAB}!A2:I`, `${DET_TAB}!A2:C`],
     });
   } catch (err) {
     // A tab may have been removed by hand — re-check the structure next time.
     structureReady = null;
     throw err;
   }
-  const [catRows, grpRows, actRows] = res.data.valueRanges || [];
+  const [catRows, grpRows, actRows, detRows] = res.data.valueRanges || [];
 
   const categories: Category[] = (catRows?.values || [])
     .filter((r) => r && r[0])
@@ -150,6 +163,8 @@ async function readRaw(): Promise<JournalData> {
       endDate: String(r[3] ?? r[2] ?? ""),
     }));
 
+  const details = new Map((detRows?.values || []).filter((r) => r && r[0]).map((r) => [String(r[0]), r]));
+
   const activities: Activity[] = (actRows?.values || [])
     .filter((r) => r && r[0])
     .map((r) => ({
@@ -162,6 +177,7 @@ async function readRaw(): Promise<JournalData> {
       title: String(r[6] ?? ""),
       capaian: String(r[7] ?? ""),
       evidence: parseEvidence(r[8] as string | undefined),
+      ...detailsOf(details.get(String(r[0]))),
     }));
 
   return { activities, categories, groups };
@@ -192,7 +208,7 @@ export async function getDataReadOnly(): Promise<JournalData> {
   return readRaw();
 }
 
-type Rows = { cat: string[][]; grp: string[][]; act: string[][] };
+type Rows = { cat: string[][]; grp: string[][]; act: string[][]; det: string[][] };
 
 const cell = (v: unknown) => (v == null ? "" : String(v));
 
@@ -213,6 +229,9 @@ function toRows(data: JournalData): Rows {
         JSON.stringify(a.evidence || []),
       ].map(cell),
     ),
+    det: data.activities
+      .filter((a) => a.uraian || a.jumlahCapaian)
+      .map((a) => [a.id, a.uraian, a.jumlahCapaian].map(cell)),
   };
 }
 
@@ -228,7 +247,7 @@ export function revOf(data: JournalData): string {
   const rows = toRows(data);
   return crypto
     .createHash("sha256")
-    .update(JSON.stringify([rows.cat.map(trimRow), rows.grp.map(trimRow), rows.act.map(trimRow)]))
+    .update(JSON.stringify([rows.cat, rows.grp, rows.act, rows.det].map((t) => t.map(trimRow))))
     .digest("base64url")
     .slice(0, 24);
 }
@@ -260,6 +279,7 @@ export async function saveData(data: JournalData): Promise<void> {
     [CAT_TAB, rows.cat, CAT_HEADER.length],
     [GRP_TAB, rows.grp, GRP_HEADER.length],
     [ACT_TAB, rows.act, ACT_HEADER.length],
+    [DET_TAB, rows.det, DET_HEADER.length],
   ];
   const requests: sheets_v4.Schema$Request[] = [];
   for (const [title, values, cols] of plan) {
