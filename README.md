@@ -10,6 +10,8 @@ Diimplementasikan dari prototipe Claude Design (`prototype/`) sesuai brief di
 - **Google Sheets** untuk data (activities + categories) — via `googleapis`, service account
 - **Vercel Blob** untuk gambar bukti dukung (CDN publik; Google Drive tetap
   didukung sebagai fallback legacy)
+- Antarmuka: **Lucide** (ikon), **Radix** (menu & popover), **Motion** (animasi),
+  **Recharts** (grafik; hanya dimuat di Dashboard dan Laporan)
 - Deploy: **Vercel**
 
 ## Arsitektur (aturan yang dipertahankan)
@@ -21,7 +23,7 @@ Diimplementasikan dari prototipe Claude Design (`prototype/`) sesuai brief di
 - Seluruh aplikasi & API dikunci satu kata sandi pemilik (`APP_PASSWORD`,
   `middleware.ts` + cookie sesi httpOnly bertanda tangan HMAC, 30 hari bergeser).
 - Yang tetap publik tanpa login: `/share/[token]` (tampilan sama dengan aplikasi
-  utama — List/Grid/Kalender/Tabel/Per Jam, dibuka di tab Kalender — dalam mode
+  utama — Kalender dan Jurnal Kegiatan, dibuka di Kalender — dalam mode
   hanya-baca, membaca data live dari Sheets; server hanya mengirim kegiatan
   dalam rentang tanggal tautan, dan token ditandatangani per rentang sehingga
   rentangnya tidak bisa diubah penerima), `/demo` (contoh tampilan publik dengan
@@ -36,7 +38,10 @@ Diimplementasikan dari prototipe Claude Design (`prototype/`) sesuai brief di
 
 ```
 app/
-  page.tsx                  Aplikasi utama (client) → memanggil /api/*
+  (app)/layout.tsx          Aplikasi pemilik (client) → memanggil /api/*; tetap terpasang
+                            saat berpindah halaman
+  (app)/<bagian>/page.tsx   / · /jurnal · /kalender · /laporan · /rencana-kinerja ·
+                            /tautan · /pengaturan (hanya judul; isi dari JurnalApp)
   login/page.tsx            Halaman masuk (kata sandi pemilik)
   demo/page.tsx             Contoh tampilan publik (data fiktif lib/seed.ts)
   share/[token]/page.tsx    Tampilan publik read-only (JurnalApp mode `shared`)
@@ -51,8 +56,16 @@ app/
     share/route.ts          POST → buat token Bagikan bertanda tangan (server-only secret)
     shares/route.ts         GET daftar tautan · POST catat tautan · PATCH cabut / aktifkan lagi
 components/
-  JurnalApp.tsx             UI utama: list / grid / kalender, editor, kelola kategori, share, sinkron
+  JurnalApp.tsx             Pengendali: state, sinkron, simpan/hapus/urungkan, draf, navigasi, share
                             (prop `shared` = mode hanya-baca untuk /share & /demo)
+  types.ts                  `Actions`: semua yang boleh dipanggil tampilan ke pengendali
+  shell/                    Sidebar, topbar, tab bawah (ponsel), kerangka muat, galat muat
+  dashboard/ · reports/     Dashboard; Laporan & Analitik
+  journal/                  Tabel/daftar/galeri, filter, detail, form kegiatan
+  calendar/                 Bulan/minggu/hari dan panel tanggal
+  manage/                   Rencana Kinerja & Periode, Tautan, panel Bagikan, Pengaturan
+  charts/                   Kartu grafik, tren, batang peringkat, KPI
+  ui/                       Tombol, kartu, menu, popover, dialog, toast, pemilih rentang
   Motion.tsx                Animasi: Presence (animasi keluar), sheet tarik-tutup, segmented, tema
   LoginForm.tsx             Form masuk
   ReportView.tsx            Laporan ringkas siap cetak (tombol "Versi Cetak" di panel Bagikan)
@@ -67,7 +80,13 @@ lib/
   shareToken.ts             codec token share (HMAC, server-only)
   session.ts                Sesi pemilik (HMAC, Web Crypto — dipakai middleware & API)
   merge.ts                  Penggabungan 3 arah saat dua perangkat menyimpan bersamaan
+  analytics.ts              Semua angka dashboard & laporan (murni, dihitung dari data jurnal)
+  filters.ts                Filter, urutan, halaman untuk Jurnal
+  calendar.ts               Tata letak kalender bulan dan jam
+  nav.ts · prefs.ts · draft.ts   Rute bagian; preferensi dan draf per perangkat (localStorage)
   enrich.ts / format.ts     View-model & util tanggal (aman di server + client)
+scripts/dev-mock/           Google Sheets & Drive tiruan untuk `npm run dev:mock`
+tests/                      Uji unit (analitik, filter, kalender)
 ```
 
 ### Skema data (Google Sheets)
@@ -142,10 +161,16 @@ npm run dev        # http://localhost:3000
 Perintah lain:
 
 ```bash
+npm run dev:mock   # aplikasi lengkap dengan data tiruan → http://localhost:3100 (kata sandi: uji)
+npm test           # uji unit
 npm run build      # build produksi
 npm run typecheck  # cek TypeScript
-npm run lint       # ESLint
 ```
+
+`npm run dev` membaca dan **menulis** ke spreadsheet di `.env.local`. Untuk mencoba
+menyimpan, menghapus, atau mengimpor tanpa menyentuh data asli, pakai
+`npm run dev:mock`: semua panggilan ke Google dibelokkan ke server lokal di memori
+dan kembali ke data contoh setiap kali dijalankan.
 
 ## Deploy ke Vercel
 
@@ -181,14 +206,31 @@ kedaluwarsa tiap 7 hari — publish ke Production bila ingin dipakai jangka
 panjang. Gambar lama yang masih menyimpan `fileId` Drive tetap tampil lewat
 proxy `/api/image/[fileId]` selama kredensial di atas tersedia.
 
-## Daftar Rencana Kinerja & Tautan
+## Halaman
 
-Tombol **Daftar Rencana Kinerja & Tautan** di sidebar membuka halaman dengan dua tab:
+- **Dashboard** — ringkasan periode berjalan (rentangnya bisa diganti), tren,
+  minggu ini, sebaran rencana kinerja, kegiatan terakhir. Kolom di atas langsung
+  membuka form dengan judul yang diketik.
+- **Jurnal Kegiatan** — tabel, daftar, atau galeri dengan pencarian, filter
+  (rencana kinerja, tanggal, kelengkapan), urutan, dan halaman. "Kelengkapan"
+  dihitung dari isian: lengkap berarti ada bukti dukung dan jam yang sah.
+- **Kalender** — bulan, minggu, hari. Ketuk tanggal untuk melihat isinya.
+- **Laporan & Analitik** — angka per rentang dengan pembanding periode
+  sebelumnya; ekspor CSV/Excel, versi cetak, dan bagikan rentang yang sama.
+
+Jam hanya dihitung dari kegiatan yang jam mulai dan selesainya terisi dan
+selesainya setelah mulai; kegiatan beberapa hari dihitung jamnya untuk tiap hari.
+
+Pintasan: `N` kegiatan baru, `/` cari, `←` `→` berpindah di kalender,
+`Ctrl`/`⌘` + `Enter` simpan, `Esc` tutup. Form yang ditutup sebelum disimpan
+menjadi draf di perangkat itu dan ditawarkan lagi saat form dibuka.
+
+## Rencana Kinerja & Tautan Bagikan
 
 - **Rencana Kinerja** — semua RK per periode (periode berjalan ditandai) dengan
   jumlah kegiatan, jumlah bukti dukung, dan tanggal kegiatan terakhir. Ketuk
-  satu RK untuk kembali ke jurnal yang terfilter ke RK itu; **Kelola** membuka
-  halaman pengeditan.
+  satu RK untuk membuka jurnal yang terfilter ke RK itu; periode dan RK
+  ditambah, diubah, dan dihapus di halaman yang sama.
 - **Tautan Bagikan** — tautan yang pernah disalin atau dibuka dari panel
   **Bagikan** (tercatat otomatis di tab `Shares`). Tiap tautan bisa disalin,
   dibuka, atau **dicabut** — penerima lalu melihat "Tautan sudah dicabut".
@@ -198,13 +240,13 @@ Tombol **Daftar Rencana Kinerja & Tautan** di sidebar membuka halaman dengan dua
 
 ## Ekspor / impor Excel
 
-Dari sidebar (kiri bawah, atau menu hamburger di mobile):
+Dari halaman **Pengaturan** (ekspor juga ada di Jurnal dan Laporan):
 
-- **Export Excel (.xlsx)** — unduh seluruh data (sheet `Kegiatan` + `Rencana
+- **Ekspor Excel** — unduh seluruh data (sheet `Kegiatan` + `Rencana
   Kinerja`). Bisa diedit di Excel/Google Sheets lalu diimpor kembali.
-- **Unduh Template Excel** — file kosong berisi sheet `Petunjuk`, contoh baris,
+- **Template** — file kosong berisi sheet `Petunjuk`, contoh baris,
   dan dropdown pemilihan rencana kinerja. Cocok untuk input massal.
-- **Import Excel (.xlsx)** — impor bersifat **menggabungkan**: baris dengan `ID`
+- **Impor** — impor bersifat **menggabungkan**: baris dengan `ID`
   yang cocok memperbarui kegiatan lama, baris tanpa `ID` ditambahkan sebagai
   kegiatan baru, dan kegiatan yang tidak ada di file **tidak dihapus**. Nama
   rencana kinerja baru otomatis dibuat.

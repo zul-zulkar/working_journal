@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import type { Category } from "@/lib/types";
+import { Dot, cx } from "./ui/primitives";
 
 // Searchable select for choosing a Rencana Kinerja (category) in the editor.
 // Rendered in normal flow (the list grows the modal body) so it is never clipped
@@ -17,7 +19,11 @@ export default function CategorySelect({
   allCategories,
   emptyHint,
   outOfRangeNote,
+  id,
+  invalid,
 }: {
+  id?: string;
+  invalid?: boolean;
   categories: Category[];
   value: string;
   onChange: (id: string) => void;
@@ -31,6 +37,8 @@ export default function CategorySelect({
   const [hi, setHi] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listId = `${id || "rk"}-list`;
 
   const resolveList = allCategories && allCategories.length ? allCategories : categories;
   const selected = resolveList.find((c) => c.id === value) || null;
@@ -54,27 +62,35 @@ export default function CategorySelect({
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  useEffect(() => {
+  // The search field and the button swap places. Hand focus over in the same
+  // commit, so no keystroke falls in between (and iOS opens its keyboard).
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
     if (open) {
       setQuery("");
       setHi(0);
-      // Focus the search field once the list is mounted.
-      const t = setTimeout(() => inputRef.current?.focus(), 0);
-      return () => clearTimeout(t);
+      inputRef.current?.focus();
+    } else if (refocus.current) {
+      refocus.current = false;
+      buttonRef.current?.focus({ preventScroll: true });
     }
   }, [open]);
 
   useEffect(() => setHi(0), [query]);
 
+  const close = () => {
+    refocus.current = true;
+    setOpen(false);
+  };
   const pick = (id: string) => {
     onChange(id);
-    setOpen(false);
+    close();
   };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
-      setOpen(false);
+      close();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setHi((i) => Math.min(i + 1, filtered.length - 1));
@@ -86,111 +102,78 @@ export default function CategorySelect({
       if (filtered[hi]) pick(filtered[hi].id);
     }
   };
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${hi}`)?.scrollIntoView({ block: "nearest" });
+  }, [hi, open, listId]);
 
   return (
-    <div ref={wrapRef} style={{ position: "relative" }}>
-      {!open ? (
+    <div ref={wrapRef} className="relative">
+      {!open && (
         <button
+          ref={buttonRef}
+          id={id}
           type="button"
+          aria-haspopup="listbox"
+          aria-expanded={false}
+          aria-invalid={invalid}
+          aria-describedby={invalid && id ? `${id}-msg` : undefined}
           onClick={() => setOpen(true)}
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 9,
-            padding: "10px 12px",
-            borderRadius: 11,
-            border: "1px solid var(--sep-2)",
-            background: "var(--bg)",
-            color: selected ? "var(--text)" : "var(--text-3)",
-            fontSize: 14,
-            fontWeight: selected ? 600 : 500,
-            cursor: "pointer",
-            textAlign: "left",
-          }}
+          className="jkk-field jkk-noscale flex min-h-9 w-full cursor-pointer items-start gap-2 rounded-control border border-sep-2 bg-surface px-3 py-2 text-left text-sm max-md:min-h-11 max-md:py-3"
         >
-          {selected && (
-            <span style={{ width: 10, height: 10, borderRadius: 3, flex: "none", marginTop: 4, background: selected.color }} />
-          )}
-          <span style={{ flex: 1, fontSize: 13, lineHeight: 1.35, overflowWrap: "break-word" }}>
-            {selected ? selected.name : "Pilih rencana kinerja…"}
+          {selected && <Dot color={selected.color} className="mt-1.5" />}
+          <span className={cx("min-w-0 flex-1 [overflow-wrap:anywhere]", selected ? "text-text" : "text-text-3")}>
+            {selected ? selected.name : "Pilih rencana kinerja"}
           </span>
-          <span style={{ color: "var(--text-3)", fontSize: 12, flex: "none", marginTop: 2 }}>▾</span>
+          <ChevronDown aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-text-3" />
         </button>
-      ) : null}
+      )}
       {!open && outOfRange && (
-        <div className="jkk-in" style={{ marginTop: 6, fontSize: 12, color: outOfRangeNote ? "var(--text-3)" : "#FF9F0A", lineHeight: 1.4 }}>
-          {outOfRangeNote ||
-            "⚠︎ Rencana kinerja ini di luar periode tanggal kegiatan. Ubah tanggal atau pilih rencana kinerja lain."}
-        </div>
+        <p className={cx("jkk-in m-0 mt-1.5 text-xs", outOfRangeNote ? "text-text-3" : "text-warn")}>
+          {outOfRangeNote || "Rencana kinerja ini di luar periode tanggal kegiatan. Ubah tanggal atau pilih yang lain."}
+        </p>
       )}
       {open && (
-        <div
-          className="jkk-drop"
-          style={{
-            border: "1.5px solid var(--accent)",
-            borderRadius: 11,
-            background: "var(--surface)",
-            overflow: "hidden",
-            boxShadow: "var(--shadow-lg)",
-          }}
-        >
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onKey}
-            placeholder="Cari rencana kinerja…"
-            style={{
-              width: "100%",
-              padding: "11px 12px",
-              border: "none",
-              borderBottom: "1px solid var(--sep)",
-              background: "var(--bg)",
-              color: "var(--text)",
-              fontSize: 14,
-              outline: "none",
-              boxSizing: "border-box",
-            }}
-          />
-          <div style={{ maxHeight: 220, overflow: "auto", padding: 5 }}>
+        <div className="jkk-drop overflow-hidden rounded-control border border-accent-text bg-surface shadow-pop">
+          <div className="flex items-center gap-2 border-b border-sep px-3">
+            <Search aria-hidden className="h-4 w-4 shrink-0 text-text-3" />
+            <input
+              ref={inputRef}
+              role="combobox"
+              aria-expanded
+              aria-controls={listId}
+              aria-activedescendant={filtered.length ? `${listId}-${hi}` : undefined}
+              aria-label="Cari rencana kinerja"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onKey}
+              placeholder="Cari rencana kinerja"
+              className="h-10 min-w-0 flex-1 border-0 bg-transparent text-sm text-text outline-none placeholder:text-text-3 focus-visible:outline-none"
+            />
+          </div>
+          <div id={listId} role="listbox" aria-label="Rencana kinerja" className="max-h-60 overflow-y-auto overscroll-contain p-1">
             {filtered.length === 0 ? (
-              <div style={{ padding: "12px 10px", fontSize: 13.5, color: "var(--text-3)", lineHeight: 1.5 }}>
+              <p className="m-0 px-2.5 py-4 text-sm text-text-3">
                 {categories.length === 0
-                  ? emptyHint ||
-                    "Tidak ada rencana kinerja untuk tanggal ini. Buat periode & tetapkan rencana kinerja di halaman Kelola."
-                  : "Tidak ada rencana kinerja yang cocok."}
-              </div>
+                  ? emptyHint || "Tidak ada rencana kinerja untuk tanggal ini. Atur di halaman Rencana Kinerja."
+                  : "Tidak ada yang cocok."}
+              </p>
             ) : (
               filtered.map((c, i) => {
                 const active = c.id === value;
-                const hilite = i === hi;
                 return (
-                  <button
+                  <div
                     key={c.id}
-                    type="button"
-                    onMouseEnter={() => setHi(i)}
+                    id={`${listId}-${i}`}
+                    role="option"
+                    aria-selected={active}
+                    onMouseMove={() => i !== hi && setHi(i)}
                     onClick={() => pick(c.id)}
-                    style={{
-                      width: "100%",
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 9,
-                      padding: "9px 10px",
-                      borderRadius: 8,
-                      border: "none",
-                      cursor: "pointer",
-                      fontSize: 13,
-                      textAlign: "left",
-                      color: active ? "var(--accent)" : "var(--text)",
-                      fontWeight: active ? 640 : 500,
-                      background: hilite ? "var(--fill)" : "transparent",
-                    }}
+                    className={cx("flex cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-sm text-text max-md:py-2.5", i === hi && "bg-fill", active && "font-medium")}
                   >
-                    <span style={{ width: 10, height: 10, borderRadius: 3, flex: "none", marginTop: 4, background: c.color }} />
-                    <span style={{ flex: 1, lineHeight: 1.35, overflowWrap: "break-word" }}>{c.name}</span>
-                    {active && <span style={{ color: "var(--accent)", fontSize: 13, flex: "none", marginTop: 2 }}>✓</span>}
-                  </button>
+                    <Dot color={c.color} className="mt-1.5" />
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.name}</span>
+                    {active && <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" />}
+                  </div>
                 );
               })
             )}

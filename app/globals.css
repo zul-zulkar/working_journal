@@ -3,8 +3,13 @@
 @tailwind utilities;
 
 /* ============================================================
-   Theme + base styles ported 1:1 from the Claude Design prototype
-   (Jurnal Kegiatan.dc.html <style> block). Keep colors/spacing.
+   Design tokens + base styles. Hues descend from the Claude Design
+   prototype (/prototype); the 2026-12 refresh re-stepped them so all
+   text meets WCAG AA. Every colour in the app comes from the tokens
+   below (Tailwind names: tailwind.config.ts) — the only raw colours
+   elsewhere are the user-picked Rencana Kinerja swatches.
+     --accent       fills that carry white text (buttons, switches)
+     --accent-text  accent-coloured text / icons / focus rings
    ============================================================ */
 
 *,
@@ -29,9 +34,14 @@ html {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
-    "Helvetica Neue", Helvetica, Arial, sans-serif;
-  background: #000;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial,
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 input,
@@ -68,41 +78,65 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 [data-theme="light"] {
-  --bg: #f5f5f7;
+  color-scheme: light;
+  --bg: #f7f7f8;
   --surface: #ffffff;
-  --surface-2: #fbfbfd;
-  --text: #1d1d1f;
-  --text-2: #6e6e73;
-  --text-3: #a1a1a6;
-  --sep: rgba(0, 0, 0, 0.08);
-  --sep-2: rgba(0, 0, 0, 0.14);
-  --fill: rgba(118, 118, 128, 0.09);
-  --fill-2: rgba(118, 118, 128, 0.16);
-  --accent: #0a84ff;
-  --accent-soft: rgba(10, 132, 255, 0.12);
-  --on-accent: #fff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 16px 60px rgba(0, 0, 0, 0.22);
-  --scrim: rgba(0, 0, 0, 0.3);
+  --surface-2: #fafafb;
+  --text: #18181b;
+  --text-2: #55555e;
+  --text-3: #6e6e78;
+  --sep: rgba(24, 24, 27, 0.08);
+  --sep-2: rgba(24, 24, 27, 0.15);
+  --fill: rgba(24, 24, 27, 0.045);
+  --fill-2: rgba(24, 24, 27, 0.09);
+  --accent: #0b69d6;
+  --accent-hover: #095cbc;
+  --accent-text: #0b62c8;
+  --accent-soft: rgba(11, 105, 214, 0.09);
+  --danger: #cf2e2d;
+  --danger-soft: rgba(207, 46, 45, 0.08);
+  --warn: #8f5400;
+  --warn-soft: rgba(214, 137, 16, 0.13);
+  --ok: #1a7a43;
+  --ok-soft: rgba(26, 122, 67, 0.1);
+  --chart-grid: #ececef;
+  --chart-muted: #c3c3cb;
+  --heat-rgb: 11 105 214;
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  --shadow-md: 0 1px 2px rgba(24, 24, 27, 0.05), 0 6px 20px rgba(24, 24, 27, 0.08);
+  --shadow-lg: 0 2px 6px rgba(24, 24, 27, 0.06), 0 20px 56px rgba(24, 24, 27, 0.18);
+  --scrim: rgba(24, 24, 27, 0.32);
 }
 
 [data-theme="dark"] {
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --text: #f5f5f7;
-  --text-2: #aeaeb2;
-  --text-3: #8e8e93;
-  --sep: rgba(255, 255, 255, 0.11);
-  --sep-2: rgba(255, 255, 255, 0.18);
-  --fill: rgba(118, 118, 128, 0.22);
-  --fill-2: rgba(118, 118, 128, 0.34);
-  --accent: #0a84ff;
-  --accent-soft: rgba(10, 132, 255, 0.22);
-  --on-accent: #fff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 28px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 18px 64px rgba(0, 0, 0, 0.72);
-  --scrim: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+  --bg: #0e0e10;
+  --surface: #161618;
+  --surface-2: #1b1b1e;
+  --text: #f1f1f3;
+  --text-2: #b0b0b9;
+  --text-3: #8f8f99;
+  --sep: rgba(255, 255, 255, 0.08);
+  --sep-2: rgba(255, 255, 255, 0.15);
+  --fill: rgba(255, 255, 255, 0.055);
+  --fill-2: rgba(255, 255, 255, 0.11);
+  --accent: #1f6fe5;
+  --accent-hover: #3a80ea;
+  --accent-text: #6cabff;
+  --accent-soft: rgba(76, 148, 255, 0.15);
+  --danger: #ff7a72;
+  --danger-soft: rgba(255, 105, 97, 0.13);
+  --warn: #f0b04a;
+  --warn-soft: rgba(240, 176, 74, 0.14);
+  --ok: #56c98a;
+  --ok-soft: rgba(86, 201, 138, 0.13);
+  --chart-grid: #26262a;
+  --chart-muted: #4a4a53;
+  --heat-rgb: 84 154 255;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 22px 60px rgba(0, 0, 0, 0.6);
+  --scrim: rgba(0, 0, 0, 0.6);
 }
 
 @keyframes jkk-spin {
@@ -123,14 +157,6 @@ input[type="time"]::-webkit-date-and-time-value {
 @keyframes jkk-sheet {
   from {
     transform: translateY(100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes jkk-slide {
-  from {
-    transform: translateX(-100%);
   }
   to {
     transform: none;
@@ -183,6 +209,17 @@ input[type="time"]::-webkit-date-and-time-value {
   body {
     background: #fff;
   }
+}
+
+/* One focus treatment for everything keyboard users can reach. Fields draw
+   their own ring (.jkk-field), so they opt out. */
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.jkk-field:focus-visible,
+[data-radix-popper-content-wrapper] [role]:focus-visible {
+  outline: none;
 }
 
 /* ============================================================
@@ -260,18 +297,6 @@ input[type="time"]::-webkit-date-and-time-value {
     transform: translateX(100%);
   }
 }
-@keyframes jkk-page-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-}
-@keyframes jkk-page-out {
-  to {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
 @keyframes jkk-toast-in {
   from {
     opacity: 0;
@@ -282,18 +307,6 @@ input[type="time"]::-webkit-date-and-time-value {
   to {
     opacity: 0;
     transform: translateY(12px) scale(0.96);
-  }
-}
-@keyframes jkk-pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-}
-@keyframes jkk-pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.4);
   }
 }
 @keyframes jkk-zoom-in {
@@ -320,27 +333,16 @@ input[type="time"]::-webkit-date-and-time-value {
     transform: translateY(-6px) scale(0.98);
   }
 }
-@keyframes jkk-pulse {
+/* Skeleton blocks: a slow breath rather than a sweeping gradient. */
+@keyframes jkk-breathe {
   50% {
-    opacity: 0.4;
-    transform: scale(0.78);
+    opacity: 0.45;
   }
 }
-@keyframes jkk-shake {
-  15%,
-  85% {
-    transform: translateX(-2px);
-  }
-  30%,
-  70% {
-    transform: translateX(5px);
-  }
-  45% {
-    transform: translateX(-7px);
-  }
-  60% {
-    transform: translateX(6px);
-  }
+.jkk-skel {
+  background: var(--fill-2);
+  border-radius: 6px;
+  animation: jkk-breathe 1.5s ease-in-out infinite;
 }
 
 /* Presence wrapper: invisible to layout; inert while animating out. */
@@ -355,17 +357,8 @@ input[type="time"]::-webkit-date-and-time-value {
 .jkk-in {
   animation: jkk-rise 0.38s var(--ease-out) backwards;
 }
-.jkk-rise {
-  animation: jkk-rise 0.5s var(--ease-out) backwards;
-}
 .jkk-fade {
   animation: jkk-fade-in 0.3s ease backwards;
-}
-.jkk-shake {
-  animation: jkk-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-.jkk-view {
-  animation: jkk-fade-in 0.32s ease backwards;
 }
 /* Month / day stepping slides in from the side it came from. */
 .jkk-nav-next {
@@ -404,6 +397,14 @@ input[type="time"]::-webkit-date-and-time-value {
   animation: jkk-dialog-out 0.2s var(--ease-in) forwards;
 }
 
+/* Desktop slide-over (editor, detail, day) — right edge, no overshoot */
+.jkk-panel {
+  animation: jkk-push-in 0.36s var(--ease-sheet) backwards;
+}
+[data-closing] .jkk-panel {
+  animation: jkk-push-out 0.24s var(--ease-exit) forwards;
+}
+
 /* Mobile bottom sheet (drag the grabber or header down to dismiss) */
 .jkk-sheet {
   animation: jkk-sheet-in 0.52s var(--ease-sheet) backwards;
@@ -436,21 +437,10 @@ input[type="time"]::-webkit-date-and-time-value {
   animation: jkk-drawer-out 0.3s var(--ease-exit) forwards;
 }
 
-/* Full-screen pages (day detail, Kelola): push in on phones, rise on desktop. */
-.jkk-page {
-  animation: jkk-page-in 0.42s var(--ease-out) backwards;
-}
-[data-closing] .jkk-page {
-  animation: jkk-page-out 0.24s var(--ease-in) forwards;
-}
-@media (max-width: 859px) {
-  .jkk-page {
-    animation: jkk-push-in 0.5s var(--ease-sheet) backwards;
-    box-shadow: -12px 0 32px rgba(0, 0, 0, 0.14);
-  }
-  [data-closing] .jkk-page {
-    animation: jkk-push-out 0.32s var(--ease-exit) forwards;
-  }
+/* Collapsed sidebar, already in place before the app has read its preferences */
+html[data-rail="narrow"] .jkk-rail {
+  width: 60px;
+  overflow: hidden;
 }
 
 /* Lightbox */
@@ -484,6 +474,16 @@ input[type="time"]::-webkit-date-and-time-value {
   }
 }
 
+/* The record just saved, wherever it is listed */
+@keyframes jkk-recent {
+  from {
+    background-color: var(--accent-soft);
+  }
+}
+.jkk-recent {
+  animation: jkk-recent 2.4s ease-out;
+}
+
 /* Toast */
 .jkk-toast-wrap {
   position: fixed;
@@ -497,7 +497,7 @@ input[type="time"]::-webkit-date-and-time-value {
   pointer-events: none;
 }
 .jkk-toast {
-  animation: jkk-toast-in 0.5s var(--ease-spring) backwards;
+  animation: jkk-toast-in 0.32s var(--ease-out) backwards;
 }
 [data-closing] .jkk-toast {
   animation: jkk-toast-out 0.22s var(--ease-in) forwards;
@@ -517,10 +517,10 @@ input[type="time"]::-webkit-date-and-time-value {
   top: 2px;
   bottom: 2px;
   left: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
-  transition: transform 0.45s var(--ease-spring-soft), width 0.45s var(--ease-spring-soft);
+  box-shadow: 0 0 0 1px var(--sep), var(--shadow);
+  transition: transform 0.28s var(--ease-out), width 0.28s var(--ease-out);
   pointer-events: none;
 }
 
@@ -547,24 +547,27 @@ input[type="time"]::-webkit-date-and-time-value {
   margin: -4px;
 }
 
-/* Sync status dot on the logo */
-.jkk-sync-dot {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 2px solid var(--surface);
-  background: #34c759;
-  transition: background-color 0.3s ease;
+/* Menus and popovers (Radix) grow from their trigger. */
+.jkk-pop {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-popover-content-transform-origin, top));
 }
-.jkk-sync-dot[data-state="saving"] {
-  background: #ff9f0a;
-  animation: jkk-pulse 1.1s ease-in-out infinite;
+.jkk-pop[data-state="open"] {
+  animation: jkk-menu-in 0.16s var(--ease-out);
 }
-.jkk-sync-dot[data-state="error"] {
-  background: #ff3b30;
+.jkk-pop[data-state="closed"] {
+  animation: jkk-menu-out 0.1s var(--ease-in) forwards;
+}
+@keyframes jkk-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-2px);
+  }
+}
+@keyframes jkk-menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
 }
 
 /* Touch and hover feedback */
@@ -582,9 +585,16 @@ button {
 .jkk-field {
   transition: border-color 0.2s ease, box-shadow 0.28s var(--ease-out), background-color 0.2s ease;
 }
-.jkk-field:focus {
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 4px var(--accent-soft);
+.jkk-field:focus,
+.jkk-field:focus-within {
+  border-color: var(--accent-text) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.jkk-field[aria-invalid="true"] {
+  border-color: var(--danger) !important;
+}
+.jkk-field[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--danger-soft);
 }
 
 .jkk-card {
@@ -594,20 +604,10 @@ button {
   transform: scale(0.985);
   transition-duration: 0.1s;
 }
-.jkk-card-grid {
-  transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out);
-}
-.jkk-card-grid:active {
-  transform: scale(0.985);
-  transition-duration: 0.1s;
-}
 @media (hover: hover) {
   .jkk-card:hover {
     transform: translateY(-2px);
     border-color: var(--sep-2);
-  }
-  .jkk-card-grid:hover {
-    transform: translateY(-3px);
   }
 }
 .jkk-table-row {
@@ -616,45 +616,11 @@ button {
 .jkk-table-row:hover {
   background-color: var(--fill);
 }
-.jkk-row-in {
-  animation: jkk-fade-in 0.4s ease backwards;
-}
 .jkk-cal-cell {
   transition: background-color 0.2s ease;
 }
-/* Bottom pager under the calendar / per-jam / day views */
-.jkk-pager-btn:disabled {
-  opacity: 0.38;
-  cursor: default !important;
-}
-.jkk-pager-btn:not(:disabled):active {
-  background-color: var(--fill) !important;
-}
-@media (hover: hover) {
-  .jkk-pager-btn:not(:disabled):hover {
-    background-color: var(--fill) !important;
-  }
-}
 .jkk-cal-cell:active {
   background-color: var(--fill) !important;
-}
-
-/* Floating action button (mobile add) */
-.jkk-fab {
-  transition: transform 0.3s var(--ease-spring), box-shadow 0.3s ease;
-  animation: jkk-pop-in 0.5s var(--ease-spring) backwards;
-}
-.jkk-fab:active {
-  transform: scale(0.9);
-  transition-duration: 0.1s;
-}
-@media (hover: hover) {
-  .jkk-fab:hover {
-    transform: translateY(-2px);
-  }
-}
-[data-closing] .jkk-fab {
-  animation: jkk-pop-out 0.22s var(--ease-in) forwards;
 }
 
 /* Theme switch: circular reveal from the tapped button (View Transitions). */

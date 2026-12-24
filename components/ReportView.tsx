@@ -95,7 +95,7 @@ export default function ReportView({
               fontWeight: 700,
               letterSpacing: ".14em",
               textTransform: "uppercase",
-              color: "var(--accent)",
+              color: "var(--accent-text)",
               marginBottom: 10,
             }}
           >
@@ -454,7 +454,7 @@ export default function ReportView({
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 10px", alignItems: "baseline", marginBottom: 3 }}>
                             <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-2)" }}>{it.catName}</span>
                             {it.rangeBadge && (
-                              <span style={{ fontSize: 11.5, color: "var(--accent)", fontWeight: 600 }}>{it.rangeBadge}</span>
+                              <span style={{ fontSize: 11.5, color: "var(--accent-text)", fontWeight: 600 }}>{it.rangeBadge}</span>
                             )}
                             {it.timeLabel && (
                               <span style={{ fontSize: 11.5, color: "var(--text-3)" }}>{it.timeLabel}</span>
@@ -489,7 +489,7 @@ export default function ReportView({
                                   rel="noopener noreferrer"
                                   style={{
                                     fontSize: 12.5,
-                                    color: "var(--accent)",
+                                    color: "var(--accent-text)",
                                     textDecoration: "none",
                                     background: "var(--fill)",
                                     padding: "5px 11px",
@@ -609,7 +609,7 @@ const clamp3: React.CSSProperties = {
 };
 const reportLink: React.CSSProperties = {
   fontSize: 12,
-  color: "var(--accent)",
+  color: "var(--accent-text)",
   textDecoration: "none",
   overflow: "hidden",
   textOverflow: "ellipsis",

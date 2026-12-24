@@ -30,3 +30,9 @@ next-env.d.ts
 
 # Vercel CLI link (vercel link)
 .vercel
+
+# Peta kode graphify (dibuat ulang: graphify update .)
+/graphify-out/
+
+# Hasil kompilasi uji (npm test)
+/.test-build/

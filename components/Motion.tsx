@@ -77,14 +77,15 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
-  style,
-  buttonStyle,
+  label,
+  className = "",
 }: {
-  options: { value: T; label: ReactNode }[];
+  options: { value: T; label: ReactNode; title?: string }[];
   value: T;
   onChange: (v: T) => void;
-  style?: CSSProperties;
-  buttonStyle: (active: boolean) => CSSProperties;
+  /** Accessible name of the group. */
+  label: string;
+  className?: string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [ind, setInd] = useState<{ x: number; w: number; animate: boolean } | null>(null);
@@ -126,7 +127,7 @@ export function Segmented<T extends string>({
   }, [value]);
 
   return (
-    <div ref={wrap} role="tablist" style={{ ...style, position: "relative" }}>
+    <div ref={wrap} role="group" aria-label={label} className={`relative inline-flex h-9 items-center rounded-control bg-fill p-0.5 max-md:h-11 ${className}`}>
       {ind && (
         <span
           aria-hidden
@@ -143,18 +144,13 @@ export function Segmented<T extends string>({
         return (
           <button
             key={o.value}
-            role="tab"
-            aria-selected={active}
+            type="button"
+            aria-pressed={active}
+            aria-label={o.title}
+            title={o.title}
             data-seg-active={active ? "true" : undefined}
             onClick={() => onChange(o.value)}
-            style={{
-              ...buttonStyle(active),
-              position: "relative",
-              zIndex: 1,
-              // The gliding indicator paints the active background.
-              background: ind ? "transparent" : buttonStyle(active).background,
-              boxShadow: ind ? "none" : buttonStyle(active).boxShadow,
-            }}
+            className={`jkk-noscale relative z-[1] inline-flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm ${active ? "font-medium text-text" : "text-text-2 hover:text-text"}`}
           >
             {o.label}
           </button>
@@ -163,6 +159,11 @@ export function Segmented<T extends string>({
     </div>
   );
 }
+
+/** Open modals, innermost last: only the top one reacts to Escape / traps Tab. */
+const modalStack: symbol[] = [];
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal shell: dimmed backdrop + card. On mobile the card is a bottom sheet with
@@ -174,23 +175,70 @@ export function Segmented<T extends string>({
  * the backdrop, so selecting text inside the card and releasing outside it never
  * dismisses it. `dismissOnBackdrop={false}` ignores backdrop taps entirely (the
  * card gives a small nudge instead) — for panels that are easy to lose by accident.
+ *
+ * `variant="panel"` slides in from the right edge on desktop instead of popping
+ * up in the centre. Focus moves into the card, stays inside it, and returns to
+ * whatever opened it; Escape closes the innermost modal.
  */
 export function ModalFrame({
   isMobile,
   onRequestClose,
-  overlayStyle,
-  cardStyle,
+  label,
+  variant = "dialog",
+  width = 560,
+  zIndex = 60,
   dismissOnBackdrop = true,
   children,
 }: {
   isMobile: boolean;
   onRequestClose: () => boolean | void;
-  overlayStyle: CSSProperties;
-  cardStyle: CSSProperties;
+  /** Accessible name of the dialog. */
+  label: string;
+  variant?: "dialog" | "panel";
+  width?: number;
+  zIndex?: number;
   dismissOnBackdrop?: boolean;
   children: ReactNode;
 }) {
   const card = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onRequestClose);
+  closeRef.current = onRequestClose;
+  const panel = variant === "panel" && !isMobile;
+
+  useEffect(() => {
+    const el = card.current;
+    const opener = document.activeElement as HTMLElement | null;
+    const id = Symbol();
+    modalStack.push(id);
+    if (el && !el.contains(document.activeElement)) {
+      const first = el.querySelector<HTMLElement>("[data-autofocus]");
+      // Phones: don't pop the keyboard up before the user has seen the sheet.
+      (first && !isMobile ? first : el).focus({ preventScroll: true });
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (modalStack[modalStack.length - 1] !== id || !el) return;
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        closeRef.current();
+      } else if (e.key === "Tab" && el.contains(document.activeElement)) {
+        const items = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.offsetParent !== null);
+        if (!items.length) return;
+        const edge = e.shiftKey ? items[0] : items[items.length - 1];
+        if (document.activeElement === edge || document.activeElement === el) {
+          e.preventDefault();
+          (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      modalStack.splice(modalStack.indexOf(id), 1);
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+    // Mount / unmount only: the frame lives exactly as long as the modal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pressedBackdrop = useRef(false);
   const drag = useRef<{
     id: number;
@@ -276,12 +324,47 @@ export function ModalFrame({
         pressedBackdrop.current = e.target === e.currentTarget;
       }}
       onClick={onBackdropClick}
-      style={overlayStyle}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex,
+        display: "flex",
+        justifyContent: panel ? "flex-end" : "center",
+        alignItems: isMobile ? "flex-end" : panel ? "stretch" : "center",
+        padding: isMobile ? 0 : panel ? 8 : 24,
+      }}
     >
       <div
         ref={card}
-        className={isMobile ? "jkk-sheet" : "jkk-dialog"}
-        style={{ ...cardStyle, position: "relative" }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        className={isMobile ? "jkk-sheet" : panel ? "jkk-panel" : "jkk-dialog"}
+        style={{
+          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          outline: "none",
+          background: "var(--surface)",
+          boxShadow: "var(--shadow-lg)",
+          ...(isMobile
+            ? {
+                width: "100%",
+                maxWidth: 640,
+                maxHeight: "94dvh",
+                borderRadius: "18px 18px 0 0",
+                paddingBottom: "env(safe-area-inset-bottom, 0px)",
+              }
+            : {
+                width,
+                maxWidth: "100%",
+                borderRadius: 16,
+                border: "1px solid var(--sep)",
+                maxHeight: panel ? "none" : "88dvh",
+              }),
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}

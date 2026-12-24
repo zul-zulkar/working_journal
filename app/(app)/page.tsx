@@ -1,6 +1,8 @@
-import JurnalApp from "@/components/JurnalApp";
+import type { Metadata } from "next";
 
-// The app shell is fully client-rendered (it talks to the internal /api routes).
+export const metadata: Metadata = { title: "Dashboard — Jurnal Kegiatan" };
+
+// Rendered by app/(app)/layout.tsx (see lib/nav.ts).
 export default function Page() {
-  return <JurnalApp />;
+  return null;
 }

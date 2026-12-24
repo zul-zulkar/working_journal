@@ -84,7 +84,7 @@ export default function LoginForm({ next, configured }: { next: string; configur
           </p>
 
           {!configured && (
-            <div className="jkk-in" style={{ ...noteStyle, background: "rgba(255,159,10,.12)", color: "#C77700" }}>
+            <div className="jkk-in" style={{ ...noteStyle, background: "var(--warn-soft)", color: "var(--warn)" }}>
               Server belum dikonfigurasi: atur <b>APP_PASSWORD</b> pada environment variable, lalu deploy ulang.
             </div>
           )}
@@ -110,7 +110,7 @@ export default function LoginForm({ next, configured }: { next: string; configur
                 }}
                 placeholder="••••••••"
                 aria-invalid={!!error}
-                style={{ ...inputStyle, borderColor: error ? "#FF3B30" : "var(--sep-2)" }}
+                style={{ ...inputStyle, borderColor: error ? "var(--danger)" : "var(--sep-2)" }}
               />
               <button
                 type="button"
@@ -123,7 +123,7 @@ export default function LoginForm({ next, configured }: { next: string; configur
             </div>
             <div style={{ minHeight: 26, paddingTop: 7 }}>
               {error && (
-                <div key={error} className="jkk-in" role="alert" style={{ fontSize: 13, color: "#FF3B30", lineHeight: 1.4 }}>
+                <div key={error} className="jkk-in" role="alert" style={{ fontSize: 13, color: "var(--danger)", lineHeight: 1.4 }}>
                   {error}
                 </div>
               )}
@@ -144,7 +144,7 @@ export default function LoginForm({ next, configured }: { next: string; configur
         </div>
 
         <div className="jkk-in" style={{ textAlign: "center", maxWidth: 380, animationDelay: "120ms" }}>
-          <a href="/demo" style={{ color: "var(--accent)", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
+          <a href="/demo" style={{ color: "var(--accent-text)", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
             Lihat contoh tampilan publik ›
           </a>
           <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "var(--text-3)", lineHeight: 1.55 }}>
@@ -186,7 +186,7 @@ const logoBox: CSSProperties = {
   color: "#fff",
   fontWeight: 760,
   fontSize: 26,
-  boxShadow: "0 8px 24px rgba(10,132,255,.35)",
+  boxShadow: "var(--shadow-md)",
 };
 const noteStyle: CSSProperties = {
   padding: "10px 12px",

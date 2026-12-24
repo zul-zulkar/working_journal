@@ -1,0 +1,9 @@
+# Bukan kode aplikasi — mengotori peta (lihat CLAUDE.md > Peta kode)
+node_modules/
+.next/
+prototype/
+graphify-out/
+package-lock.json
+tsconfig.tsbuildinfo
+kipapp-extension/icons/
+.env*
